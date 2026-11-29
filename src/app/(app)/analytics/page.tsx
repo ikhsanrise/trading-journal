@@ -7,6 +7,7 @@ import {
 } from "recharts";
 import { cn, formatCurrency, formatR } from "@/lib/utils";
 import AccountSwitcher from "@/components/layout/AccountSwitcher";
+import DisciplineSection from "@/components/analytics/DisciplineSection";
 import { HoverTip, type TipRow } from "@/components/ui/HoverTip";
 import { PANEL, PAGE, H1, SUB, H2, CAP, CHIP, CHIP_B, CHIP_G, CHIP_R, TABS, TAB, TAB_ON, BTN, BTN_PRIMARY, pnlColor } from "@/lib/theme";
 
@@ -858,6 +859,8 @@ export default function AnalyticsPage() {
           </div>
         </aside>
       </div>
+
+      <DisciplineSection accountId={accountId} currency={currency} />
 
       {/* Setup category table */}
       <PerfTable

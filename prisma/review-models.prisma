@@ -1,0 +1,63 @@
+// Tambahkan blok ini ke akhir prisma/schema.prisma, lalu jalankan: npx prisma db push
+// Semua kolom userId/tradeId/setupId sengaja berupa kolom biasa (tanpa relasi) supaya model lama tidak berubah.
+
+model SetupRule {
+  id        String   @id @default(cuid())
+  userId    String
+  setupId   String // id Setup, atau "*" untuk aturan umum (berlaku di semua setup)
+  title     String
+  weight    Int      @default(3) // 3 = Wajib, 2 = Penting, 1 = Opsional
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId, setupId])
+}
+
+model TradeReview {
+  id           String   @id @default(cuid())
+  userId       String
+  tradeId      String   @unique
+  ruleChecks   String   @default("{}") // JSON { [ruleId]: boolean }
+  ruleSnapshot String   @default("[]") // JSON [{ id, title, weight }] saat review disimpan
+  mistakes     String   @default("[]") // JSON string[]
+  clean        Boolean  @default(false)
+  score        Int? // 0-100, berbobot; null bila tidak ada aturan
+  violated     Boolean  @default(false) // ada aturan Wajib yang tidak dicentang
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model TradeShot {
+  id        String   @id @default(cuid())
+  userId    String
+  tradeId   String
+  kind      String   @default("other") // before | after | other
+  url       String
+  caption   String?
+  createdAt DateTime @default(now())
+
+  @@index([tradeId])
+  @@index([userId])
+}
+
+model MistakeTag {
+  id     String @id @default(cuid())
+  userId String
+  name   String
+
+  @@unique([userId, name])
+}
+
+model WeeklyReview {
+  id        String   @id @default(cuid())
+  userId    String
+  weekStart String // yyyy-MM-dd (hari Senin)
+  lesson    String?
+  goals     String   @default("[]") // JSON [{ text, done }]
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, weekStart])
+}

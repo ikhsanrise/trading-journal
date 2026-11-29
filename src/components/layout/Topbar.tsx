@@ -16,6 +16,7 @@ const TITLES: Record<string, string> = {
   "/calendar": "Calendar",
   "/propfirm": "Prop Firm",
   "/ea-tracker": "EA Tracker",
+  "/review": "Review Mingguan",
   "/reports": "Laporan",
   "/playbook": "Playbook",
   "/settings": "Settings",

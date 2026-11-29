@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, X, Check, AlertTriangle, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HoverTip } from "@/components/ui/HoverTip";
+import SetupRulesModal from "@/components/review/SetupRulesModal";
 import { PANEL, BTN_PRIMARY, PAGE, H1, SUB, H2, CAP, LABEL, WIN, LOSS } from "@/lib/theme";
 
 const TIMEFRAMES = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
@@ -173,7 +174,7 @@ type CardData = {
   trades: number | null; wr: number | null; pf: number | null; checklist: string[];
 };
 
-function SetupCard({ data, sample, onEdit, onDelete }: { data: CardData; sample: boolean; onEdit?: () => void; onDelete?: () => void }) {
+function SetupCard({ data, sample, onEdit, onDelete, onRules }: { data: CardData; sample: boolean; onEdit?: () => void; onDelete?: () => void; onRules?: () => void }) {
   const { wr, pf, trades } = data;
   const good = pf !== null ? pf >= 1 : wr !== null ? wr >= 50 : false;
   const bar = wr !== null ? Math.max(0, Math.min(100, wr)) : 0;
@@ -229,6 +230,11 @@ function SetupCard({ data, sample, onEdit, onDelete }: { data: CardData; sample:
           ))}
         </div>
       )}
+      {!sample && onRules && (
+        <button type="button" onClick={onRules} className="mt-auto self-start inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-[#7a8cff]/35 text-xs font-bold text-[#3b57e8] dark:text-[#9db0ff] hover:bg-[#4f6bff]/10 transition-colors">
+          <Check className="w-3.5 h-3.5" strokeWidth={2} /> Checklist review &amp; bobot
+        </button>
+      )}
     </div>
   );
 }
@@ -278,6 +284,7 @@ function RuleRow({ rule, last, onChange, onDelete }: { rule: Rule; last: boolean
 
 export default function PlaybookPage() {
   const [setups, setSetups] = useState<any[]>([]);
+  const [rulesFor, setRulesFor] = useState<{ id: string; name: string } | null>(null);
   const [setupStats, setSetupStats] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -375,10 +382,16 @@ export default function PlaybookPage() {
             </span>
           )}
         </div>
-        <button onClick={() => { setEditSetup(null); setShowForm(true); }}
-          className={cn("inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13px] font-semibold transition-all", BTN_PRIMARY)}>
-          <Plus className="w-4 h-4" strokeWidth={1.7} /> Setup Baru
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button onClick={() => setRulesFor({ id: "*", name: "Aturan umum" })}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13px] font-semibold border border-[#7a8cff]/35 text-[#3b57e8] dark:text-[#9db0ff] hover:bg-[#4f6bff]/10 transition-colors">
+            <Check className="w-4 h-4" strokeWidth={1.7} /> Aturan umum
+          </button>
+          <button onClick={() => { setEditSetup(null); setShowForm(true); }}
+            className={cn("inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13px] font-semibold transition-all", BTN_PRIMARY)}>
+            <Plus className="w-4 h-4" strokeWidth={1.7} /> Setup Baru
+          </button>
+        </div>
       </div>
 
       {/* Unset trades banner */}
@@ -409,6 +422,7 @@ export default function PlaybookPage() {
               sample={sampleMode}
               onEdit={sampleMode ? undefined : () => { setEditSetup(setups.find(s => s.id === c.id)); setShowForm(true); }}
               onDelete={sampleMode ? undefined : () => deleteSetup(c.id)}
+              onRules={sampleMode ? undefined : () => setRulesFor({ id: c.id, name: c.name })}
             />
           ))}
         </div>
@@ -459,6 +473,7 @@ export default function PlaybookPage() {
         </div>
       </div>
 
+      {rulesFor && <SetupRulesModal setupId={rulesFor.id} name={rulesFor.name} onClose={() => setRulesFor(null)} />}
       {showForm && (
         <SetupFormModal
           setup={editSetup}

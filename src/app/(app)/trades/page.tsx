@@ -2,12 +2,13 @@
 import { useEffect, useState, useCallback, useRef, Fragment } from "react";
 import {
   Plus, Upload, Search, Pencil, Trash2, ChevronDown, ChevronLeft, ChevronRight,
-  MoreVertical, Download, CalendarDays, TrendingUp, Trophy, BarChart3,
+  MoreVertical, Download, ClipboardCheck, CalendarDays, TrendingUp, Trophy, BarChart3,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, subMonths, subDays, startOfYear } from "date-fns";
 import { cn, formatCurrency, formatR, formatDate, getDurationString } from "@/lib/utils";
 import TradeFormModal from "@/components/trades/TradeFormModal";
 import ImportModal from "@/components/trades/ImportModal";
+import TradeReviewModal from "@/components/review/TradeReviewModal";
 import AccountSwitcher from "@/components/layout/AccountSwitcher";
 import { PANEL, BTN_PRIMARY, PAGE, H1, SUB, BTN, CAP, WIN, LOSS } from "@/lib/theme";
 import { HoverTip, type TipRow } from "@/components/ui/HoverTip";
@@ -306,6 +307,7 @@ export default function TradesPage() {
   const [allowNoAccount, setAllowNoAccount] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [reviewTrade, setReviewTrade] = useState<any>(null);
   const [editTrade, setEditTrade] = useState<any>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [showDeleteAll, setShowDeleteAll] = useState(false);
@@ -867,6 +869,10 @@ export default function TradesPage() {
               className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs hover:bg-muted transition-colors">
               <Pencil className="w-3.5 h-3.5 text-muted-foreground" /> Edit trade
             </button>
+            <button onClick={() => { setReviewTrade(menuTrade); setMenu(null); }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs hover:bg-muted transition-colors">
+              <ClipboardCheck className="w-3.5 h-3.5 text-muted-foreground" /> Review trade
+            </button>
             <button onClick={() => { setExpandedRow(expandedRow === menuTrade.id ? null : menuTrade.id); setMenu(null); }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs hover:bg-muted transition-colors">
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> Lihat detail
@@ -880,6 +886,7 @@ export default function TradesPage() {
         </>
       )}
 
+      {reviewTrade && <TradeReviewModal trade={reviewTrade} onClose={() => setReviewTrade(null)} />}
       {showForm && (
         <TradeFormModal trade={editTrade} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); fetchAll(); }} />
       )}

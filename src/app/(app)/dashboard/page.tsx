@@ -13,6 +13,7 @@ import {
   PANEL, BTN_PRIMARY, PAGE, H1, SUB, H2, CAP, CHIP, CHIP_G, CHIP_R, CHIP_B,
   TABS, TAB, TAB_ON, BTN, pnlColor, WIN, LOSS,
 } from "@/lib/theme";
+import DayDetailModal from "@/components/dashboard/DayDetailModal";
 import { KpiRow, TradeScoreCard } from "@/components/dashboard/KpiCards";
 import {
   format, startOfMonth, endOfMonth, eachDayOfInterval,
@@ -63,7 +64,7 @@ function StatCard({ label, value, sub, color, tip }: { label: string; value: str
   return <HoverTip block className="flex-[1_1_200px] min-w-0" {...tip}>{card}</HoverTip>;
 }
 
-function CalendarHeatmap({ calendarData, currency }: { calendarData: any[]; currency?: string }) {
+function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: any[]; currency?: string; accountId?: string }) {
   const [current, setCurrent] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<{ date: string; entry: any } | null>(null);
   const [selectedWeek, setSelectedWeek] = useState<{ week: number; pnl: number; days: number; count: number } | null>(null);
@@ -238,36 +239,7 @@ function CalendarHeatmap({ calendarData, currency }: { calendarData: any[]; curr
       </div>
       {/* Day popup */}
       {selectedDay && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" onClick={() => setSelectedDay(null)}>
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-fade" />
-          <div className="relative rounded-2xl border bg-card dark:border-[#27358a]/50 dark:bg-[#0c1330] p-5 w-full max-w-sm shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-xs text-muted-foreground">Trading Day</p>
-                <p className="text-sm font-semibold">{format(new Date(selectedDay.date + "T00:00:00"), "EEEE, d MMMM yyyy")}</p>
-              </div>
-              <button onClick={() => setSelectedDay(null)} className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">✕</button>
-            </div>
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <div className="bg-muted/40 rounded-xl p-3">
-                <p className="text-[10px] text-muted-foreground mb-1">Net P&L</p>
-                <p className={cn("text-sm font-bold", selectedDay.entry.pnl > 0 ? "text-[#16a34a]" : "text-[#dc2626]")}>
-                  {formatCurrency(selectedDay.entry.pnl, currency)}
-                </p>
-              </div>
-              <div className="bg-muted/40 rounded-xl p-3">
-                <p className="text-[10px] text-muted-foreground mb-1">Total Trades</p>
-                <p className="text-sm font-bold">{selectedDay.entry.tradeCount}</p>
-              </div>
-            </div>
-            <div className={cn("rounded-xl p-3 text-center", selectedDay.entry.pnl > 0 ? "bg-[#16a34a]/10" : "bg-[#dc2626]/10")}>
-              <p className={cn("text-xs font-semibold", selectedDay.entry.pnl > 0 ? "text-[#16a34a]" : "text-[#dc2626]")}>
-                {selectedDay.entry.pnl > 0 ? "✓ Profitable Day" : selectedDay.entry.pnl < 0 ? "✗ Loss Day" : "Break Even"}
-              </p>
-            </div>
-            <button onClick={() => setSelectedDay(null)} className="w-full mt-3 py-2 text-xs text-muted-foreground">Close</button>
-          </div>
-        </div>
+        <DayDetailModal date={selectedDay.date} entry={selectedDay.entry} currency={currency} accountId={accountId} onClose={() => setSelectedDay(null)} />
       )}
 
       {/* Week popup */}
@@ -847,7 +819,7 @@ export default function DashboardPage() {
           {/* ── ROW 5: CALENDAR + RECENT TRADES ── */}
           <div className="flex flex-wrap gap-4 items-stretch stagger">
             <div className="flex-[3_1_720px] min-w-0 flex flex-col [&>div]:flex-1">
-              <CalendarHeatmap calendarData={calendar} currency={data?.account?.currency} />
+              <CalendarHeatmap calendarData={calendar} currency={data?.account?.currency} accountId={data?.account?.id} />
             </div>
             <div className={cn(PANEL, "flex-[1_1_320px] min-w-0 px-6 py-[22px] flex flex-col card-hover")}>
               <div className="flex items-center justify-between mb-1.5">

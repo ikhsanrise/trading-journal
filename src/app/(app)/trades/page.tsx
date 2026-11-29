@@ -301,6 +301,7 @@ export default function TradesPage() {
   const [direction, setDirection] = useState("");
   const [setupCat, setSetupCat] = useState("");
   const [range, setRange] = useState<DateRangeValue>({ key: "all", from: "", to: "" });
+  const [dateBy, setDateBy] = useState<"" | "exit">("");
   const [accountId, setAccountId] = useState("");
   const [allowNoAccount, setAllowNoAccount] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -312,6 +313,18 @@ export default function TradesPage() {
   const [exporting, setExporting] = useState(false);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const reqId = useRef(0);
+
+  // deep link dari popup kalender: /trades?from=YYYY-MM-DD&to=YYYY-MM-DD&dateBy=exit&accountId=...
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const f = q.get("from"), t = q.get("to");
+    if (f && /^\d{4}-\d{2}-\d{2}$/.test(f)) {
+      setRange({ key: "custom", from: f, to: t && /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : f });
+      if (q.get("dateBy") === "exit") setDateBy("exit");
+      const a = q.get("accountId");
+      if (a) setAccountId(a);
+    }
+  }, []);
 
   // search di-debounce
   useEffect(() => {
@@ -346,8 +359,9 @@ export default function TradesPage() {
     if (accountId) p.set("accountId", accountId);
     if (range.from) p.set("from", range.from);
     if (range.to) p.set("to", range.to);
+    if (dateBy && range.from) p.set("dateBy", dateBy);
     return p;
-  }, [search, outcome, direction, setupCat, accountId, range.from, range.to]);
+  }, [search, outcome, direction, setupCat, accountId, range.from, range.to, dateBy]);
 
   const fetchAll = useCallback(async () => {
     if (!accountId && !allowNoAccount) return;
@@ -541,7 +555,7 @@ export default function TradesPage() {
           </button>
         ))}
         <div className="ml-auto">
-          <DateRange value={range} onChange={(r) => { setRange(r); setPage(1); }} />
+          <DateRange value={range} onChange={(r) => { setRange(r); setDateBy(""); setPage(1); }} />
         </div>
       </div>
 

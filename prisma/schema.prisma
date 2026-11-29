@@ -236,3 +236,16 @@ model EaSetting {
   userId String @id
   usdIdr Float  @default(16250)
 }
+// Tambahkan ke akhir prisma/schema.prisma, lalu jalankan: npx prisma db push
+// Catatan harian dari popup kalender. Satu catatan per user per tanggal.
+
+model DayNote {
+  id        String   @id @default(cuid())
+  userId    String
+  date      String // yyyy-MM-dd
+  note      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId])
+}

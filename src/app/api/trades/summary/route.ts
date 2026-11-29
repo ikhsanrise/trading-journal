@@ -30,9 +30,10 @@ export async function GET(req: NextRequest) {
   if (search) where.symbol = { contains: search.toUpperCase() };
   if (setupCategory) where.setupCategory = setupCategory;
   if (dateFrom || dateTo) {
-    where.entryDate = {};
-    if (dateFrom) where.entryDate.gte = new Date(dateFrom + "T00:00:00.000Z");
-    if (dateTo) where.entryDate.lte = new Date(dateTo + "T23:59:59.999Z");
+    const field = sp.get("dateBy") === "exit" ? "exitDate" : "entryDate";
+    where[field] = {};
+    if (dateFrom) where[field].gte = new Date(dateFrom + "T00:00:00.000Z");
+    if (dateTo) where[field].lte = new Date(dateTo + "T23:59:59.999Z");
   }
 
   const [rows, accountTotal] = await Promise.all([

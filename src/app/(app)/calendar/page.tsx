@@ -8,6 +8,8 @@ import {
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { cn, formatCurrency, getDurationString } from "@/lib/utils";
 import AccountSwitcher from "@/components/layout/AccountSwitcher";
+import DayNoteEditor from "@/components/dashboard/DayNoteEditor";
+import { useNoteDates } from "@/lib/useDayNotes";
 import { HoverTip, type TipRow } from "@/components/ui/HoverTip";
 import {
   PANEL, PAGE, H1, SUB, H2, CAP, KPI, TABS, TAB, TAB_ON, BTN, BTN_PRIMARY, LABEL,
@@ -102,6 +104,7 @@ export default function CalendarPage() {
   const dataMap = new Map(calendarData.map((d: any) => [d.date, d]));
   const todayKey = fk(new Date());
   const monthKey = format(current, "yyyy-MM");
+  const { dates: noteDates, refresh: refreshNotes } = useNoteDates(monthKey);
 
   // Default selected day: pending click target, else latest trading day in month, else today / first of month.
   useEffect(() => {
@@ -339,6 +342,7 @@ export default function CalendarPage() {
                               style={c ? { color: c.text } : undefined}>
                               {format(day, "d")}
                             </span>
+                            {noteDates.has(key) && <span aria-label="Ada catatan" title="Ada catatan" className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#9db0ff] shadow-[0_0_6px_rgba(157,176,255,0.9)] md:right-2 md:top-2 md:h-2 md:w-2" />}
                             {entry ? (
                               <>
                                 <span className="mt-auto text-[10px] md:text-[13px] font-bold font-mono tabular-nums tracking-[-0.02em] truncate" style={{ color: c?.sub }}>
@@ -503,7 +507,9 @@ export default function CalendarPage() {
                   )}
                 </div>
 
-                <Link href="/trades"
+                {selected && <DayNoteEditor date={selected} onSaved={refreshNotes} />}
+
+                <Link href={selEntry && selected ? `/trades?from=${selected}&to=${selected}&dateBy=exit${accountId ? `&accountId=${accountId}` : ""}` : "/trades"}
                   className="w-full mt-3.5 h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border dark:border-white/15 text-xs font-semibold hover:bg-[#4f6bff]/10 hover:border-[#4f6bff]/50 transition-colors">
                   Buka di Trade Log
                   <ChevronRight className="w-4 h-4" />

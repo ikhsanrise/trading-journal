@@ -14,6 +14,7 @@ import {
   TABS, TAB, TAB_ON, BTN, pnlColor, WIN, LOSS,
 } from "@/lib/theme";
 import DayDetailModal from "@/components/dashboard/DayDetailModal";
+import { useNoteDates } from "@/lib/useDayNotes";
 import { KpiRow, TradeScoreCard } from "@/components/dashboard/KpiCards";
 import {
   format, startOfMonth, endOfMonth, eachDayOfInterval,
@@ -69,6 +70,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
   const [selectedDay, setSelectedDay] = useState<{ date: string; entry: any } | null>(null);
   const [selectedWeek, setSelectedWeek] = useState<{ week: number; pnl: number; days: number; count: number } | null>(null);
   const dataMap = new Map(calendarData.map((d) => [d.date, d]));
+  const { dates: noteDates, refresh: refreshNotes } = useNoteDates(format(current, "yyyy-MM"));
 
   const start = startOfMonth(current);
   const end = endOfMonth(current);
@@ -170,6 +172,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
                   <span className={cn("text-[10px] md:text-[11.5px] font-bold leading-none", isToday && !c ? "text-[#4f6bff] dark:text-[#c7d0ff]" : "text-muted-foreground dark:text-[#9aa4d2]")} style={c ? { color: c.text } : undefined}>
                     {format(day, "d")}
                   </span>
+                  {noteDates.has(key) && <span aria-label="Ada catatan" title="Ada catatan" className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#9db0ff] shadow-[0_0_6px_rgba(157,176,255,0.9)] md:right-2 md:top-2 md:h-2 md:w-2" />}
                   {entry && (
                     <>
                       <span className="font-mono tabular-nums text-[8px] md:text-xs font-bold leading-tight tracking-[-0.03em] mt-auto break-words" style={{ color: c?.text }}>
@@ -191,6 +194,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
                     { label: "Trades", value: String(entry.tradeCount) },
                     { label: "Avg / trade", value: entry.tradeCount > 0 ? fmtPnl(entry.pnl / entry.tradeCount) : "—", tone: tone(entry.pnl) },
                     { label: "Result", value: entry.pnl > 0 ? "Profit day" : entry.pnl < 0 ? "Loss day" : "Break even", tone: tone(entry.pnl) },
+                    ...(noteDates.has(key) ? [{ label: "Notes", value: "Ada catatan", tone: "muted" as const }] : []),
                   ]}
                   note="Click for the day summary.">
                   {cell}
@@ -239,7 +243,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
       </div>
       {/* Day popup */}
       {selectedDay && (
-        <DayDetailModal date={selectedDay.date} entry={selectedDay.entry} currency={currency} accountId={accountId} onClose={() => setSelectedDay(null)} />
+        <DayDetailModal date={selectedDay.date} entry={selectedDay.entry} currency={currency} accountId={accountId} onClose={() => setSelectedDay(null)} onNoteSaved={refreshNotes} />
       )}
 
       {/* Week popup */}

@@ -16,6 +16,9 @@ import {
 import DayDetailModal from "@/components/dashboard/DayDetailModal";
 import { useNoteDates } from "@/lib/useDayNotes";
 import { KpiRow, TradeScoreCard } from "@/components/dashboard/KpiCards";
+import RiskLimitsCard from "@/components/dashboard/RiskLimitsCard";
+import EaReminder from "@/components/dashboard/EaReminder";
+import { useRiskLimits } from "@/lib/useRiskLimits";
 import {
   format, startOfMonth, endOfMonth, eachDayOfInterval,
   getDay, addMonths, subMonths,
@@ -71,6 +74,8 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
   const [selectedWeek, setSelectedWeek] = useState<{ week: number; pnl: number; days: number; count: number } | null>(null);
   const dataMap = new Map(calendarData.map((d) => [d.date, d]));
   const { dates: noteDates, refresh: refreshNotes } = useNoteDates(format(current, "yyyy-MM"));
+  const { data: riskData } = useRiskLimits(accountId);
+  const breach = new Set(riskData?.breachDays ?? []);
 
   const start = startOfMonth(current);
   const end = endOfMonth(current);
@@ -172,6 +177,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
                   <span className={cn("text-[10px] md:text-[11.5px] font-bold leading-none", isToday && !c ? "text-[#4f6bff] dark:text-[#c7d0ff]" : "text-muted-foreground dark:text-[#9aa4d2]")} style={c ? { color: c.text } : undefined}>
                     {format(day, "d")}
                   </span>
+                  {breach.has(key) && <span aria-label="Batas risiko terlewati" title="Batas risiko terlewati" className="pointer-events-none absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)] md:left-2 md:top-2 md:h-2 md:w-2" />}
                   {noteDates.has(key) && <span aria-label="Ada catatan" title="Ada catatan" className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#9db0ff] shadow-[0_0_6px_rgba(157,176,255,0.9)] md:right-2 md:top-2 md:h-2 md:w-2" />}
                   {entry && (
                     <>
@@ -195,6 +201,7 @@ function CalendarHeatmap({ calendarData, currency, accountId }: { calendarData: 
                     { label: "Avg / trade", value: entry.tradeCount > 0 ? fmtPnl(entry.pnl / entry.tradeCount) : "—", tone: tone(entry.pnl) },
                     { label: "Result", value: entry.pnl > 0 ? "Profit day" : entry.pnl < 0 ? "Loss day" : "Break even", tone: tone(entry.pnl) },
                     ...(noteDates.has(key) ? [{ label: "Notes", value: "Ada catatan", tone: "muted" as const }] : []),
+                    ...(breach.has(key) ? [{ label: "Batas risiko", value: "Terlewati", tone: "loss" as const }] : []),
                   ]}
                   note="Click for the day summary.">
                   {cell}
@@ -614,6 +621,9 @@ export default function DashboardPage() {
         <>
           {/* ── ROW 1: KPI (Win %, Avg W/L, Profit Factor, Streak) ── */}
           <KpiRow stats={stats} calendar={calendar} currency={cur} />
+
+          <EaReminder />
+          {data?.account?.id && <RiskLimitsCard accountId={data.account.id} currency={cur} />}
 
           {/* ── ROW 2: NET P&L + DAY EXTREMES ── */}
           <div className="flex flex-wrap gap-4 stagger">

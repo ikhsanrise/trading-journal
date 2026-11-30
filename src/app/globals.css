@@ -233,3 +233,10 @@ tbody > tr { animation: rowIn .35s cubic-bezier(.22,1,.36,1) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .login-scope *, .login-scope div[class~="border"] { animation: none !important; }
 }
+
+
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 14mm; }
+}

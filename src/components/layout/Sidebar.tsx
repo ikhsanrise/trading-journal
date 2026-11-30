@@ -26,7 +26,7 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-[68px] flex-col items-center py-4 gap-1.5 bg-card dark:bg-[#080d22] border-r dark:border-[#7a8cff]/12 shrink-0">
+      <aside className="print:hidden hidden md:flex w-[68px] flex-col items-center py-4 gap-1.5 bg-card dark:bg-[#080d22] border-r dark:border-[#7a8cff]/12 shrink-0">
         <Link href="/dashboard" className="w-9 h-9 bg-gradient-to-b from-[#4f6bff] to-[#2f4bd8] shadow-[0_8px_24px_-8px_rgba(79,107,255,0.8)] rounded-xl flex items-center justify-center mb-3 hover:brightness-110 transition">
           <TrendingUp className="w-[18px] h-[18px] text-white" />
         </Link>
@@ -51,7 +51,7 @@ export default function Sidebar() {
 
       {/* Mobile Bottom Navigation - solid background with inline style */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around px-1"
+        className="print:hidden md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around px-1"
         style={{
           backgroundColor: 'hsl(var(--card))',
           borderTop: '1px solid hsl(var(--border))',

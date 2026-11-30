@@ -18,6 +18,7 @@ const SECTIONS = [
   { id: "session", label: "Per Sesi" },
   { id: "symbol", label: "Per Simbol" },
   { id: "recent", label: "Trade Terbaru" },
+  { id: "review", label: "Disiplin & review (bulan ini)" },
 ];
 const SESSION_NAMES: Record<string, string> = { newyork: "New York", london: "London", asia: "Asia", sydney: "Sydney" };
 const sessionName = (v: any) => (typeof v === "string" ? SESSION_NAMES[v.toLowerCase().replace(/[\s_-]/g, "")] ?? v : v);
@@ -39,6 +40,7 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<Hist[]>([]);
   const [fmt, setFmt] = useState<"PDF" | "CSV">("PDF");
+  const [rv, setRv] = useState<any>(null);
 
   useEffect(() => {
     try { const v = localStorage.getItem(HISTORY_KEY); if (v) setHistory(JSON.parse(v)); } catch {}
@@ -52,6 +54,12 @@ export default function ReportsPage() {
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [accountId, period]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (!accountId) return;
+    let live = true;
+    fetch(`/api/weekly-reviews?month=${new Date().toISOString().slice(0, 7)}&accountId=${accountId}`).then((r) => (r.ok ? r.json() : null)).then((j) => live && setRv(j)).catch(() => {});
+    return () => { live = false; };
+  }, [accountId]);
 
   const cur = data?.account?.currency ?? "IDR";
   const stats = data?.stats;
@@ -180,6 +188,21 @@ export default function ReportsPage() {
                 {has("recent") && (
                   <Table title="Trade Terbaru" head={["Tanggal", "Simbol", "Arah", "P&L"]} monoCols={[0, 3]} capCols={[2]}
                     rows={(data.recentTrades ?? []).slice(0, 10).map((t: any) => [String(t.entryDate).slice(0, 10), t.symbol, t.direction, t.pnl])} cur={cur} />
+                )}
+                {has("review") && rv?.kpi && (
+                  <div>
+                    <div className="text-xs font-bold text-[#5b6391] tracking-[0.08em] uppercase">Disiplin &amp; review · {new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</div>
+                    <div className="mt-2 grid grid-cols-2 gap-2.5 md:grid-cols-3">
+                      {[
+                        { l: "Skor disiplin", v: rv.kpi.avgScore === null ? "—" : `${rv.kpi.avgScore}%` },
+                        { l: "Trade direview", v: `${rv.kpi.reviewed} dari ${rv.kpi.trades}` },
+                        { l: "Biaya kesalahan", v: formatCurrency(rv.kpi.errorLoss, cur) },
+                      ].map((x) => <div key={x.l} className="flex flex-col gap-[3px] rounded-[10px] bg-[#e9ecf8] px-3.5 py-3"><span className={PK_LBL}>{x.l}</span><b className="font-mono text-[15px] tabular-nums">{x.v}</b></div>)}
+                    </div>
+                    {rv.mistakes?.length > 0 && <p className="mt-3 text-[12.5px] text-[#12163a]"><b>Kesalahan terbanyak:</b> {rv.mistakes.slice(0, 4).map((m: any) => `${m.name} (${m.n}×)`).join(", ")}</p>}
+                    {rv.rulesViolated?.length > 0 && <p className="mt-1.5 text-[12.5px] text-[#12163a]"><b>Aturan sering dilanggar:</b> {rv.rulesViolated.slice(0, 3).map((r: any) => `${r.title} (${r.n}×)`).join(", ")}</p>}
+                    {rv.review?.lesson && <p className="mt-3 whitespace-pre-wrap rounded-[10px] border border-[#d9ddf0] px-3.5 py-3 text-[12.5px] leading-relaxed text-[#12163a]"><b>Pelajaran bulan ini:</b> {rv.review.lesson}</p>}
+                  </div>
                 )}
               </div>
             )}

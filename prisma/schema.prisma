@@ -312,3 +312,18 @@ model WeeklyReview {
 
   @@unique([userId, weekStart])
 }
+// ── Batas risiko ────────────────────────────────────────────────────────────
+// Tambahkan blok ini ke akhir prisma/schema.prisma, lalu jalankan: npx prisma db push
+model RiskLimit {
+  id             String   @id @default(cuid())
+  userId         String
+  accountId      String
+  dailyMaxLoss   Float? // dalam mata uang akun, nilai positif
+  weeklyMaxLoss  Float?
+  dailyMaxTrades Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, accountId])
+  @@index([userId])
+}

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ImagePlus, Loader2, Plus, X } from "lucide-react";
 import { Modal } from "@/components/ea/Modal";
+import { Select } from "@/components/ui/Select";
 import { cn, formatCurrency } from "@/lib/utils";
 import { BTN_PRIMARY } from "@/lib/theme";
 import { compressImage } from "@/lib/image-compress";
@@ -35,6 +36,9 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
   const [zoom, setZoom] = useState<string | null>(null);
   const [newTag, setNewTag] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
+  const [setups, setSetups] = useState<{ id: string; name: string }[]>([]);
+  const [setupId, setSetupId] = useState<string>(trade.setupId ?? "");
+  const [setupBusy, setSetupBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickKind = useRef<string>("other");
 
@@ -52,18 +56,38 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
     return () => { live = false; };
   }, [trade.id]);
 
+  useEffect(() => {
+    fetch("/api/setups").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setSetups(d.map((x: any) => ({ id: x.id, name: x.name }))); }).catch(() => {});
+  }, []);
+
+  async function changeSetup(v: string) {
+    const prev = setupId;
+    setSetupId(v); setSetupBusy(true); setErr("");
+    try {
+      const r = await fetch(`/api/trades/${trade.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ setupId: v }) });
+      if (!r.ok) throw new Error("Gagal mengganti setup");
+      const d = await fetch(`/api/trade-reviews?tradeId=${trade.id}`).then((x) => x.json());
+      setRules(d.rules ?? []); setHasSetup(!!d.hasSetup);
+      onSaved?.();
+    } catch (e: any) { setSetupId(prev); setErr(e.message ?? "Gagal mengganti setup"); }
+    setSetupBusy(false);
+  }
+
   const { score, violated } = scoreChecks(rules, checks);
   const touch = () => { setDirty(true); setSaved(false); };
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true); setErr("");
+    let ok = false;
     try {
       const r = await fetch("/api/trade-reviews", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tradeId: trade.id, ruleChecks: checks, mistakes, clean, note }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Gagal menyimpan");
-      setDirty(false); setSaved(true); onSaved?.();
+      setDirty(false); setSaved(true); onSaved?.(); ok = true;
     } catch (e: any) { setErr(e.message ?? "Gagal menyimpan"); }
     setSaving(false);
+    return ok;
   }
+  const saveAndClose = async () => { if (await save()) onClose(); };
   const close = () => { if (dirty) save().finally(onClose); else onClose(); };
 
   const upload = useCallback(async (file: File, kind: string) => {
@@ -161,7 +185,7 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
   const extras = shots.filter((s) => s.kind === "other");
 
   return (
-    <Modal wide title={`${trade.symbol} · ${long ? "Long" : "Short"}`} subtitle={`${fmtT(trade.entryDate)}${trade.exitDate ? ` → ${fmtT(trade.exitDate)}` : ""}${trade.setup?.name ? ` · ${trade.setup.name}` : ""}`} onClose={close}>
+    <Modal wide title={`${trade.symbol} · ${long ? "Long" : "Short"}`} subtitle={`${fmtT(trade.entryDate)}${trade.exitDate ? ` → ${fmtT(trade.exitDate)}` : ""}${setups.find((x) => x.id === setupId)?.name ? ` · ${setups.find((x) => x.id === setupId)?.name}` : trade.setup?.name && !setups.length ? ` · ${trade.setup.name}` : ""}`} onClose={close}>
       <div className="flex flex-col gap-6">
         <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6">
           {[
@@ -195,11 +219,18 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
         {/* Checklist */}
         <section className="flex flex-col gap-1.5 rounded-2xl border border-[#7a8cff]/20 bg-secondary/30 p-5 dark:bg-white/[0.04]">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="text-[17px] font-extrabold">Checklist aturan</h3><p className="mt-0.5 text-xs text-muted-foreground dark:text-[#8a94c4]">{trade.setup?.name ? `Setup ${trade.setup.name} + aturan umum. ` : ""}Centang yang kamu patuhi.</p></div>
+            <div><h3 className="text-[17px] font-extrabold">Checklist aturan</h3><p className="mt-0.5 text-xs text-muted-foreground dark:text-[#8a94c4]">Aturan setup + aturan umum. Centang yang kamu patuhi.</p></div>
             {score !== null && <span className={cn("rounded-full border px-3 py-1.5 text-[13px] font-extrabold", violated ? "border-red-400/40 bg-red-400/10 text-red-700 dark:text-[#f87171]" : score >= 80 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-700 dark:text-[#4ade80]" : "border-amber-400/40 bg-amber-400/10 text-amber-700 dark:text-[#facc15]")}>Skor {score}%{violated ? " · ada Wajib dilanggar" : ""}</span>}
           </div>
+          <div className="mb-2 flex flex-col gap-1.5">
+            <span className={LB}>Setup trade</span>
+            <div className="flex items-center gap-2.5">
+              <Select ariaLabel="Setup trade" value={setupId} onChange={changeSetup} placeholder="Pilih setup" options={[{ value: "", label: "Tanpa setup" }, ...setups.map((x) => ({ value: x.id, label: x.name }))]} className="w-full max-w-[320px]" />
+              {setupBusy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            </div>
+          </div>
           {loading ? <div className="h-24 animate-pulse rounded-xl bg-secondary/50" /> : rules.length === 0 ? (
-            <p className="py-3 text-sm text-muted-foreground dark:text-[#8a94c4]">{hasSetup ? "Setup ini belum punya checklist. Tambahkan di halaman Playbook." : "Trade ini belum diberi setup. Pilih setup lewat Edit trade, atau buat aturan umum di Playbook."}</p>
+            <p className="py-3 text-sm text-muted-foreground dark:text-[#8a94c4]">{hasSetup ? "Setup ini belum punya checklist. Tambahkan aturannya di halaman Playbook." : "Pilih setup di atas supaya checklist-nya muncul, atau buat aturan umum di Playbook."}</p>
           ) : rules.map((r) => {
             const on = !!checks[r.id];
             const miss = !on && r.weight === 3;
@@ -242,7 +273,7 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
           <span className="text-xs text-muted-foreground dark:text-[#8a94c4]">{saved ? "Review tersimpan" : dirty ? "Ada perubahan, tersimpan otomatis saat ditutup" : ""}</span>
           <div className="flex gap-3">
             <button type="button" onClick={close} className="h-11 rounded-xl border border-border px-5 text-sm font-bold transition-colors hover:bg-secondary/60 dark:border-[#7a8cff]/30 dark:bg-white/[0.04]">Tutup</button>
-            <button type="button" onClick={save} disabled={saving || !dirty} className={cn("inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50", BTN_PRIMARY)}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan review</button>
+            <button type="button" onClick={saveAndClose} disabled={saving} className={cn("inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50", BTN_PRIMARY)}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan & tutup</button>
           </div>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { PANEL, PAGE, H1, SUB, H2, CAP, LABEL, WIN, LOSS, TABS, TAB, TAB_ON } from "@/lib/theme";
 import { HoverTip } from "@/components/ui/HoverTip";
 import AccountSwitcher from "@/components/layout/AccountSwitcher";
+import TradeReviewModal from "@/components/review/TradeReviewModal";
 import { addDaysStr, addMonthsStr, mondayOf, monthOf } from "@/lib/review-shared";
 
 type Goal = { text: string; done: boolean };
@@ -28,6 +29,8 @@ export default function ReviewPage() {
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
   const [prevGoals, setPrevGoals] = useState<Goal[]>([]);
+  const [zoom, setZoom] = useState<string | null>(null);
+  const [reviewTrade, setReviewTrade] = useState<any>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cur = mondayOf(todayStr());
   const curMonth = monthOf(todayStr());
@@ -36,17 +39,17 @@ export default function ReviewPage() {
   const atCurrent = isM ? month >= curMonth : week >= cur;
   const W = isM ? "bulan" : "minggu";
 
-  const load = useCallback(() => {
+  const load = useCallback((silent = false) => {
     if (!accountId) return () => {};
     let live = true;
-    setLoading(true);
+    if (silent !== true) setLoading(true);
     fetch(`/api/weekly-reviews?${isM ? `month=${month}` : `week=${week}`}&accountId=${accountId}`)
       .then((r) => r.json())
       .then((j) => { if (!live) return; setD(j); setLesson(j.review?.lesson ?? ""); setGoals(j.review?.goals ?? []); setPrevGoals(j.prevGoals ?? []); setStatus(""); setLoading(false); })
       .catch(() => live && setLoading(false));
     return () => { live = false; };
   }, [isM, month, week, accountId]);
-  useEffect(() => load(), [load]);
+  useEffect(() => load(false), [load]);
 
   async function persist(next: { lesson?: string; goals?: Goal[] }, forWeek = key) {
     setStatus("Menyimpan...");
@@ -72,13 +75,19 @@ export default function ReviewPage() {
       <div className="flex items-center justify-between"><span className={cn(LABEL, tone === "win" ? "!text-emerald-600 dark:!text-[#4ade80]" : "!text-red-600 dark:!text-[#f87171]")}>{tone === "win" ? "Trade terbaik" : "Trade terburuk"}</span>{t && <b className={cn("font-mono text-base", tone === "win" ? WIN : LOSS)}>{money(t.pnl)}</b>}</div>
       {!t ? <p className="text-sm text-muted-foreground dark:text-[#8a94c4]">{tone === "win" ? `Belum ada trade profit ${W} ini.` : `Tidak ada trade rugi ${W} ini.`}</p> : (
         <div className="flex items-center gap-4">
-          <div className="h-[100px] w-[170px] shrink-0 overflow-hidden rounded-xl border border-[#7a8cff]/30 bg-secondary/40 dark:bg-white/[0.03]">
-            {t.shot ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={t.shot} alt={`Screenshot ${t.symbol}`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground dark:text-[#8a94c4]">Belum ada screenshot</div>}
-          </div>
+          {t.shot ? (
+            <button type="button" onClick={() => setZoom(t.shot)} aria-label={`Perbesar screenshot ${t.symbol}`} className="h-[100px] w-[170px] shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-[#7a8cff]/30 bg-secondary/40 transition-colors hover:border-[#9db0ff] dark:bg-white/[0.03]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={t.shot} alt={`Screenshot ${t.symbol}`} className="h-full w-full object-cover" />
+            </button>
+          ) : (
+            <button type="button" onClick={() => setReviewTrade(t.trade)} className="flex h-[100px] w-[170px] shrink-0 items-center justify-center rounded-xl border border-dashed border-[#7a8cff]/40 px-3 text-center text-xs text-muted-foreground transition-colors hover:border-[#9db0ff] hover:bg-[#4f6bff]/10 dark:text-[#8a94c4]">Belum ada screenshot. Klik untuk menambah</button>
+          )}
           <div className="flex min-w-0 flex-col gap-1.5">
             <b className="text-[15px]">{t.symbol} · {t.direction === "long" ? "Long" : "Short"}</b>
             <span className="text-[12.5px] text-muted-foreground dark:text-[#8a94c4]">{fmtD(t.date, { weekday: "short", day: "numeric", month: "short" })}{t.setup ? ` · ${t.setup}` : ""}</span>
             <span className="text-[12.5px] text-foreground/80 dark:text-[#c3cbf0]">{t.score !== null ? `Skor checklist ${t.score}%` : "Belum direview"}{t.mistakes.length ? ` · tag: ${t.mistakes.join(", ")}` : ""}</span>
+            <button type="button" onClick={() => setReviewTrade(t.trade)} className="mt-0.5 w-fit text-[12.5px] font-bold text-[#3b57e8] hover:underline dark:text-[#9db0ff]">{t.score !== null ? "Buka review" : "Review sekarang"}</button>
           </div>
         </div>
       )}
@@ -186,6 +195,11 @@ export default function ReviewPage() {
           {!empty && (
             <>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{shotCard(d.best, "win")}{shotCard(d.worst, "loss")}</div>
+              {k.reviewed < k.trades && (
+                <p className="-mt-1 rounded-xl border border-[#7a8cff]/20 bg-[#4f6bff]/[0.06] px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground dark:text-[#aab3df]">
+                  <b className="text-foreground dark:text-[#d6dcff]">Cara review:</b> klik trade di Trade Log (atau tombol Review sekarang). Pilih setup, centang aturan yang kamu patuhi, tandai kesalahan, tambah screenshot. Skor disiplin = persen aturan yang dipatuhi (Wajib bobot 3, Penting 2, Opsional 1), jadi muncul di sini setelah trade direview. {k.reviewed} dari {k.trades} trade sudah direview.
+                </p>
+              )}
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className={cn(PANEL, "p-[22px] flex flex-col gap-4")}>
@@ -245,6 +259,13 @@ export default function ReviewPage() {
           </div>
         </>
       )}
+      {zoom && (
+        <div className="fixed inset-0 z-[200] flex cursor-zoom-out items-center justify-center bg-black/85 p-4" onClick={() => setZoom(null)} role="dialog" aria-label="Screenshot">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoom} alt="Screenshot" className="max-h-full max-w-full rounded-xl" />
+        </div>
+      )}
+      {reviewTrade && <TradeReviewModal trade={reviewTrade} onClose={() => setReviewTrade(null)} onSaved={() => { load(true); }} />}
     </div>
   );
 }

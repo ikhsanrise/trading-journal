@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
     const rv = revBy.get(t.id);
     return {
       id: t.id, symbol: t.symbol, direction: t.direction, pnl: pnlOf(t), date: (t.exitDate ?? t.entryDate).toISOString().slice(0, 10),
+      trade: { id: t.id, symbol: t.symbol, direction: t.direction, entryDate: t.entryDate, exitDate: t.exitDate, entryPrice: t.entryPrice, stopLoss: t.stopLoss, takeProfit: t.takeProfit, exitPrice: t.exitPrice, lotSize: t.lotSize, pnl: t.pnl, setupId: t.setupId, setup: t.setup ? { name: t.setup.name } : null, account: { currency: accounts.find((a) => a.id === t.accountId)?.currency ?? accounts[0]?.currency ?? "USD" } },
       setup: t.setup?.name ?? null, score: rv?.score ?? null, mistakes: parseJson<string[]>(rv?.mistakes, []), shot: shotBy.get(t.id) ?? null,
     };
   };

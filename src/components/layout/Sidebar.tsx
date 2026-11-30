@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/trades", icon: ListOrdered, label: "Trade Log" },
+  { href: "/review", icon: ClipboardCheck, label: "Review" },
   { href: "/analytics", icon: BarChart3, label: "Analytics" },
   { href: "/calendar", icon: CalendarDays, label: "Calendar" },
   { href: "/propfirm", icon: Building2, label: "Prop Firm" },
   { href: "/ea-tracker", icon: Bot, label: "EA Tracker" },
-  { href: "/review", icon: ClipboardCheck, label: "Review" },
   { href: "/reports", icon: FileText, label: "Laporan" },
   { href: "/playbook", icon: BookOpen, label: "Playbook" },
 ];

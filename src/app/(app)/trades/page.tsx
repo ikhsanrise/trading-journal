@@ -702,11 +702,18 @@ export default function TradesPage() {
                     <tr
                       className={cn("group border-b border-border/60 dark:border-[#7a8cff]/[0.07] hover:bg-[#2a3a9f]/[0.16] cursor-pointer transition-colors duration-200 ease-out motion-reduce:transition-none",
                         isExpanded && "bg-[#2a3a9f]/[0.12] shadow-[inset_2px_0_0_0_#4f6bff]")}
-                      onClick={() => setExpandedRow(isExpanded ? null : t.id)}
+                      onClick={() => setReviewTrade(t)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setReviewTrade(t); }}
+                      tabIndex={0}
+                      title="Klik untuk review trade"
                     >
                       <td className="px-4 py-[15px] h-[52px] whitespace-nowrap transition-shadow duration-200 ease-out motion-reduce:transition-none group-hover:shadow-[inset_3px_0_0_0_#4f6bff]">
                         <div className={cn("flex items-center gap-2", isExpanded ? "text-foreground dark:text-[#dfe4ff]" : "text-muted-foreground dark:text-[#aab3df]")}>
-                          <ChevronRight className={cn("w-3.5 h-3.5 shrink-0 transition-all", isExpanded ? "rotate-90 opacity-100 text-[#8ea2ff]" : "opacity-0 group-hover:opacity-70")} />
+                          <button type="button" aria-label={isExpanded ? "Tutup detail" : "Lihat detail"} aria-expanded={isExpanded}
+                            onClick={(e) => { e.stopPropagation(); setExpandedRow(isExpanded ? null : t.id); }}
+                            className="-ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-white/10">
+                            <ChevronRight className={cn("w-3.5 h-3.5 transition-all", isExpanded ? "rotate-90 opacity-100 text-[#8ea2ff]" : "opacity-0 group-hover:opacity-70")} />
+                          </button>
                           {formatDate(t.entryDate)}
                         </div>
                       </td>
@@ -888,7 +895,7 @@ export default function TradesPage() {
 
       {reviewTrade && <TradeReviewModal trade={reviewTrade} onClose={() => setReviewTrade(null)} />}
       {showForm && (
-        <TradeFormModal trade={editTrade} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); fetchAll(); }} />
+        <TradeFormModal trade={editTrade} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); fetchAll(); }} onOpenReview={(tr) => { setShowForm(false); setReviewTrade(tr); }} />
       )}
 
       {/* ── Delete All ── */}

@@ -33,3 +33,17 @@ export function addDaysStr(d: string, n: number): string {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 }
+
+const MONTH_RE = /^\d{4}-\d{2}$/;
+export const isMonthKey = (s: unknown): s is string => typeof s === "string" && MONTH_RE.test(s) && +s.slice(5) >= 1 && +s.slice(5) <= 12;
+export const monthOf = (d: string) => d.slice(0, 7);
+export function monthBounds(m: string): { from: string; to: string } {
+  const [y, mo] = m.split("-").map(Number);
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  return { from: `${m}-01`, to: `${m}-${String(last).padStart(2, "0")}` };
+}
+export function addMonthsStr(m: string, n: number): string {
+  const [y, mo] = m.split("-").map(Number);
+  const t = new Date(Date.UTC(y, mo - 1 + n, 1));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+}

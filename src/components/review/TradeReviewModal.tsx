@@ -34,6 +34,7 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
   const [dirty, setDirty] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
   const [newTag, setNewTag] = useState<string | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickKind = useRef<string>("other");
 
@@ -92,6 +93,31 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
     return () => window.removeEventListener("paste", onPaste);
   }, [shots, upload]);
 
+  // cegah browser membuka gambar yang dilepas di luar kotak unggah
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const over = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); setDrag(null);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, []);
+
+  const dropProps = (kind: string) => ({
+    onDragEnter: (e: React.DragEvent) => { if (Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); setDrag(kind); } },
+    onDragOver: (e: React.DragEvent) => { if (Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag((d) => (d === kind ? null : d)); },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); e.stopPropagation(); setDrag(null);
+      const files: File[] = Array.from(e.dataTransfer.files as FileList).filter((f: File) => f.type.startsWith("image/"));
+      if (!files.length) { setErr("File yang dilepas bukan gambar"); return; }
+      (async () => { for (let i = 0; i < Math.min(files.length, 4); i++) await upload(files[i], i === 0 ? kind : "other"); })();
+    },
+  });
+
   async function removeShot(id: string) {
     setShots((s) => s.filter((x) => x.id !== id));
     await fetch(`/api/shots?id=${id}`, { method: "DELETE" });
@@ -114,19 +140,19 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
   const slot = (kind: "before" | "after", label: string) => {
     const s = shots.find((x) => x.kind === kind);
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" {...dropProps(s ? "other" : kind)}>
         <span className={LB}>{label}</span>
         {s ? (
-          <div className="group relative h-[190px] overflow-hidden rounded-2xl border border-[#7a8cff]/30 bg-black/20">
+          <div className={cn("group relative h-[190px] overflow-hidden rounded-2xl border bg-black/20 transition-colors", drag === "other" ? "border-[#9db0ff] ring-2 ring-[#4f6bff]/40" : "border-[#7a8cff]/30")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={s.url} alt={label} className="h-full w-full cursor-zoom-in object-cover" onClick={() => setZoom(s.url)} />
             <button type="button" aria-label="Hapus gambar" onClick={() => removeShot(s.id)} className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/20 bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"><X className="h-4 w-4" /></button>
           </div>
         ) : (
-          <button type="button" onClick={() => choose(kind)} disabled={busy !== null} className="flex h-[190px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[#7a8cff]/45 bg-secondary/30 text-muted-foreground transition-colors hover:border-[#9db0ff] hover:bg-[#4f6bff]/10 dark:bg-white/[0.03] dark:text-[#c3cbf0]">
+          <button type="button" onClick={() => choose(kind)} disabled={busy !== null} className={cn("flex h-[190px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed bg-secondary/30 text-muted-foreground transition-colors hover:border-[#9db0ff] hover:bg-[#4f6bff]/10 dark:bg-white/[0.03] dark:text-[#c3cbf0]", drag === kind ? "border-[#9db0ff] bg-[#4f6bff]/15" : "border-[#7a8cff]/45")}>
             {busy === kind ? <Loader2 className="h-5 w-5 animate-spin" /> : <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#4f6bff]/15 text-[#3b57e8] dark:text-[#9db0ff]"><ImagePlus className="h-5 w-5" /></span>}
             <b className="text-sm text-foreground">Tambah screenshot</b>
-            <span className="text-xs">klik, seret, atau tempel (Ctrl/⌘ + V)</span>
+            <span className="text-xs">{drag === kind ? "Lepas gambar di sini" : "klik, seret, atau tempel (Ctrl/⌘ + V)"}</span>
           </button>
         )}
       </div>
@@ -152,7 +178,7 @@ export default function TradeReviewModal({ trade, onClose, onSaved }: { trade: a
           <div className="flex items-baseline justify-between gap-3"><h3 className="text-[17px] font-extrabold">Screenshot chart</h3><span className="text-xs text-muted-foreground dark:text-[#8a94c4]">Dikompres otomatis ke WebP</span></div>
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">{slot("before", "Sebelum entry")}{slot("after", "Setelah exit")}</div>
           {shots.length > 0 && (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3" {...dropProps("other")}>
               {extras.map((s) => (
                 <div key={s.id} className="group relative h-24 w-36 overflow-hidden rounded-xl border border-[#7a8cff]/30">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

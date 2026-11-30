@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
+import { Loader2, ImagePlus } from "lucide-react";
 import { cn, formatR } from "@/lib/utils";
-import { ScreenshotUpload } from "@/components/trades/ScreenshotUpload";
+import { Modal, FIELD, FIELD_LABEL } from "@/components/ea/Modal";
+import { Select } from "@/components/ui/Select";
+import { BTN_PRIMARY } from "@/lib/theme";
 
 const SESSIONS = [
   { label: "London (07:00–16:00)", value: "london" },
@@ -12,16 +14,28 @@ const SESSIONS = [
 ];
 const TIMEFRAMES = ["M1","M5","M15","M30","H1","H4","D1","W1"];
 const MOODS = ["😖","😕","😐","🙂","😎"];
-const MOOD_LABELS = ["Very bad","Bad","Neutral","Good","Very confident"];
+const MOOD_LABELS = ["Sangat buruk","Buruk","Netral","Baik","Sangat percaya diri"];
 const SETUP_CATS = ["A","A+","A++","B"];
+
+const Sec = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="flex flex-col gap-4 rounded-2xl border border-[#7a8cff]/20 bg-secondary/30 p-4 md:p-5 dark:bg-white/[0.03]">
+    <h3 className="text-[15px] font-extrabold tracking-[-0.01em]">{title}</h3>
+    {children}
+  </section>
+);
+const F = ({ label, children, className, div }: { label: string; children: ReactNode; className?: string; div?: boolean }) => {
+  const Tag = div ? "div" : "label";
+  return <Tag className={cn("flex min-w-0 flex-col gap-1.5", className)}><span className={FIELD_LABEL}>{label}</span>{children}</Tag>;
+};
 
 interface Props {
   trade?: any;
   onClose: () => void;
   onSaved: () => void;
+  onOpenReview?: (trade: any) => void;
 }
 
-export default function TradeFormModal({ trade, onClose, onSaved }: Props) {
+export default function TradeFormModal({ trade, onClose, onSaved, onOpenReview }: Props) {
   const [setups, setSetups] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
@@ -91,6 +105,7 @@ export default function TradeFormModal({ trade, onClose, onSaved }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.accountId) { setError("Pilih akun trading dulu."); return; }
     setSaving(true);
     setError("");
     const payload = { ...form, tags: form.tags.split(",").map((t: string) => t.trim()).filter(Boolean) };
@@ -103,200 +118,141 @@ export default function TradeFormModal({ trade, onClose, onSaved }: Props) {
     if (res.ok) { onSaved(); } else {
       try {
         const d = await res.json();
-        setError(d.error ?? "Failed to save trade");
-      } catch { setError("Failed to save trade"); }
+        setError(d.error ?? "Gagal menyimpan trade");
+      } catch { setError("Gagal menyimpan trade"); }
     }
     setSaving(false);
   }
 
-  const inputCls = "w-full text-xs px-3 py-2 rounded-xl border bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all";
-  const labelCls = "block text-[11px] text-muted-foreground mb-1";
+  const INPUT = cn(FIELD, "h-11");
+  const acc = accounts.find((a) => a.id === form.accountId);
+  const ccy: string = acc?.currency ?? trade?.account?.currency ?? "";
+  const num = (v: string) => v.replace(/[^0-9.\-]/g, "");
+  const setNum = (key: string) => (e: any) => setForm((f) => ({ ...f, [key]: num(e.target.value) }));
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-zinc-900 border rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white dark:bg-zinc-900 z-10 rounded-t-xl">
-          <div>
-            <h2 className="text-sm font-semibold">{trade ? "Edit Trade" : "New Trade"}</h2>
-            <p className="text-xs text-muted-foreground">Forex & Commodities</p>
-          </div>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <Modal wide title={trade ? "Edit Trade" : "Trade Baru"} subtitle={trade ? `${trade.symbol} · ${trade.direction === "long" ? "Long" : "Short"}` : "Catat trade manual: forex & komoditas"} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <F div label="Akun trading">
+          <Select ariaLabel="Akun trading" value={form.accountId} onChange={(v) => setForm((f) => ({ ...f, accountId: v }))} placeholder="Pilih akun..." options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.currency }))} buttonClass="h-11" />
+        </F>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
-          {/* Account */}
-          <div>
-            <label className={labelCls}>Trading Account</label>
-            <select className={inputCls} value={form.accountId} onChange={set("accountId")} required>
-              <option value="">Select account...</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </div>
-
-          {/* Basic Info */}
-          <div className="border-t pt-3">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Basic Info</p>
-
-            <div className="grid grid-cols-2 gap-3 mb-3">
-              <div>
-                <label className={labelCls}>Symbol</label>
-                <input className={cn(inputCls, "uppercase")} value={form.symbol} onChange={set("symbol")}
-                  placeholder="XAUUSD, EURUSD..." required />
-              </div>
-              <div>
-                <label className={labelCls}>Side</label>
-                <div className="flex gap-2">
-                  {["long","short"].map((d) => (
-                    <button key={d} type="button" onClick={() => setForm((f) => ({ ...f, direction: d }))}
-                      className={cn("flex-1 py-1.5 text-xs font-medium rounded-lg border transition-colors",
-                        form.direction === d && d === "long" ? "bg-[#dcfce7] text-[#15803d] border-[#86efac]"
-                        : form.direction === d && d === "short" ? "bg-[#fee2e2] text-[#b91c1c] border-[#fca5a5]"
-                        : "text-muted-foreground hover:bg-muted"
-                      )}>
+        <Sec title="Info dasar">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <F label="Simbol"><input className={cn(INPUT, "uppercase")} value={form.symbol} onChange={set("symbol")} placeholder="XAUUSD, EURUSD..." required /></F>
+            <div className="flex flex-col gap-1.5">
+              <span className={FIELD_LABEL}>Arah</span>
+              <div className="grid h-11 grid-cols-2 gap-2" role="group" aria-label="Arah trade">
+                {(["long", "short"] as const).map((d) => {
+                  const on = form.direction === d;
+                  return (
+                    <button key={d} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, direction: d }))}
+                      className={cn("rounded-xl border text-sm font-extrabold transition-colors",
+                        on && d === "long" ? "border-emerald-400/60 bg-emerald-400/15 text-emerald-700 dark:text-[#4ade80]"
+                        : on ? "border-red-400/60 bg-red-400/15 text-red-700 dark:text-[#f87171]"
+                        : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground dark:border-[#7a8cff]/30 dark:bg-white/5 dark:text-[#c3cbf0]")}>
                       {d === "long" ? "Long ↑" : "Short ↓"}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2 mb-3">
-              <div><label className={labelCls}>Entry Price</label><input className={inputCls} value={form.entryPrice} onChange={set("entryPrice")} placeholder="0.00" required /></div>
-              <div><label className={labelCls}>Stop Loss</label><input className={inputCls} value={form.stopLoss} onChange={set("stopLoss")} placeholder="0.00" /></div>
-              <div><label className={labelCls}>Take Profit</label><input className={inputCls} value={form.takeProfit} onChange={set("takeProfit")} placeholder="0.00" /></div>
-              <div><label className={labelCls}>Lot Size</label><input className={inputCls} value={form.lotSize} onChange={set("lotSize")} placeholder="0.01" required /></div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2 mb-3">
-              <div className="col-span-2"><label className={labelCls}>Entry Date</label><input type="date" className={inputCls} value={form.entryDate} onChange={set("entryDate")} required /></div>
-              <div><label className={labelCls}>Entry Time</label><input type="time" className={inputCls} value={form.entryTime} onChange={set("entryTime")} /></div>
-              <div><label className={labelCls}>Commission ($)</label><input className={inputCls} value={form.commission} onChange={set("commission")} placeholder="0.00" /></div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              <div><label className={labelCls}>Exit Price</label><input className={inputCls} value={form.exitPrice} onChange={set("exitPrice")} placeholder="0.00" /></div>
-              <div><label className={labelCls}>Exit Date</label><input type="date" className={inputCls} value={form.exitDate} onChange={set("exitDate")} /></div>
-              <div><label className={labelCls}>Exit Time</label><input type="time" className={inputCls} value={form.exitTime} onChange={set("exitTime")} /></div>
-              <div><label className={labelCls}>P&L ($)</label><input className={inputCls} value={form.pnl} onChange={set("pnl")} placeholder="0.00" /></div>
             </div>
           </div>
 
-          {/* Auto calc */}
-          {(form.entryPrice && form.stopLoss) && (
-            <div className="bg-muted/60 border rounded-lg p-3 grid grid-cols-2 gap-y-1.5 gap-x-4">
-              <div className="flex justify-between"><span className="text-[11px] text-muted-foreground">Risk (SL distance)</span><span className="text-[11px] font-medium">{calc.riskPips} pts</span></div>
-              <div className="flex justify-between"><span className="text-[11px] text-muted-foreground">Reward (TP distance)</span><span className="text-[11px] font-medium">{calc.rewardPips} pts</span></div>
-              <div className="flex justify-between"><span className="text-[11px] text-muted-foreground">R:R Ratio</span><span className="text-[11px] font-medium">1 : {calc.rr}</span></div>
-              <div className="flex justify-between"><span className="text-[11px] text-muted-foreground">Actual R-Multiple</span>
-                <span className={cn("text-[11px] font-medium", calc.rMultiple > 0 ? "text-[#16a34a]" : calc.rMultiple < 0 ? "text-[#dc2626]" : "")}>
-                  {formatR(calc.rMultiple)}
-                </span>
-              </div>
+          <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+            <F label="Harga entry"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.entryPrice} onChange={setNum("entryPrice")} placeholder="0.00" required /></F>
+            <F label="Stop loss"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.stopLoss} onChange={setNum("stopLoss")} placeholder="0.00" /></F>
+            <F label="Take profit"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.takeProfit} onChange={setNum("takeProfit")} placeholder="0.00" /></F>
+            <F label="Lot"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.lotSize} onChange={setNum("lotSize")} placeholder="0.01" required /></F>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+            <F label="Tanggal entry"><input type="date" className={cn(INPUT, "dark:[color-scheme:dark]")} value={form.entryDate} onChange={set("entryDate")} required /></F>
+            <F label="Jam entry"><input type="time" className={cn(INPUT, "dark:[color-scheme:dark]")} value={form.entryTime} onChange={set("entryTime")} /></F>
+            <F label={`Komisi${ccy ? ` (${ccy})` : ""}`}><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.commission} onChange={setNum("commission")} placeholder="0" /></F>
+            <F label="Swap"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.swap} onChange={setNum("swap")} placeholder="0" /></F>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+            <F label="Harga exit"><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.exitPrice} onChange={setNum("exitPrice")} placeholder="0.00" /></F>
+            <F label="Tanggal exit"><input type="date" className={cn(INPUT, "dark:[color-scheme:dark]")} value={form.exitDate} onChange={set("exitDate")} /></F>
+            <F label="Jam exit"><input type="time" className={cn(INPUT, "dark:[color-scheme:dark]")} value={form.exitTime} onChange={set("exitTime")} /></F>
+            <F label={`P&L${ccy ? ` (${ccy})` : ""}`}><input className={cn(INPUT, "font-mono")} inputMode="decimal" value={form.pnl} onChange={setNum("pnl")} placeholder="0.00" /></F>
+          </div>
+
+          {form.entryPrice && form.stopLoss && (
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-live="polite">
+              {[
+                { k: "Risiko (jarak SL)", v: `${calc.riskPips} poin` },
+                { k: "Reward (jarak TP)", v: `${calc.rewardPips} poin` },
+                { k: "R:R rencana", v: `1 : ${calc.rr}` },
+                { k: "R aktual", v: formatR(calc.rMultiple), c: calc.rMultiple > 0 ? "text-emerald-600 dark:text-[#4ade80]" : calc.rMultiple < 0 ? "text-red-600 dark:text-[#f87171]" : "" },
+              ].map((x) => (
+                <div key={x.k} className="rounded-xl bg-secondary/50 p-3 dark:bg-white/[0.04]"><span className={FIELD_LABEL}>{x.k}</span><div className={cn("mt-1 font-mono text-[14px] font-bold tabular-nums", x.c)}>{x.v}</div></div>
+              ))}
             </div>
           )}
+        </Sec>
 
-          {/* Context */}
-          <div className="border-t pt-3">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Context & Analysis</p>
+        <Sec title="Konteks & analisis">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3">
+            <F div label="Setup / strategi"><Select ariaLabel="Setup" value={form.setupId} onChange={(v) => setForm((f) => ({ ...f, setupId: v }))} placeholder="Tanpa setup" options={[{ value: "", label: "Tanpa setup" }, ...setups.map((s) => ({ value: s.id, label: s.name }))]} buttonClass="h-11" /></F>
+            <F div label="Sesi trading"><Select ariaLabel="Sesi" value={form.session} onChange={(v) => setForm((f) => ({ ...f, session: v }))} placeholder="Pilih sesi" options={[{ value: "", label: "Tidak diisi" }, ...SESSIONS.map((s) => ({ value: s.value, label: s.label }))]} buttonClass="h-11" /></F>
+            <F div label="Timeframe"><Select ariaLabel="Timeframe" value={form.timeframe} onChange={(v) => setForm((f) => ({ ...f, timeframe: v }))} options={TIMEFRAMES.map((tf) => ({ value: tf, label: tf }))} buttonClass="h-11" /></F>
+          </div>
 
-            <div className="grid grid-cols-4 gap-2 mb-3">
-              <div>
-                <label className={labelCls}>Setup / Strategy</label>
-                <select className={inputCls} value={form.setupId} onChange={set("setupId")}>
-                  <option value="">Select setup...</option>
-                  {setups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Setup Category</label>
-                <div className="flex gap-1">
-                  {SETUP_CATS.map((cat) => (
-                    <button key={cat} type="button" onClick={() => setForm((f) => ({ ...f, setupCategory: f.setupCategory === cat ? "" : cat }))}
-                      className={cn("flex-1 py-1.5 text-[11px] font-bold rounded-lg border transition-colors",
-                        form.setupCategory === cat
-                          ? "bg-indigo-600 text-white border-indigo-600"
-                          : "text-muted-foreground hover:bg-muted"
-                      )}>
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className={labelCls}>Trading Session</label>
-                <select className={inputCls} value={form.session} onChange={set("session")}>
-                  <option value="">Select session...</option>
-                  {SESSIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Timeframe</label>
-                <select className={inputCls} value={form.timeframe} onChange={set("timeframe")}>
-                  {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
-                </select>
-              </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>Kategori setup</span>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Kategori setup">
+              {SETUP_CATS.map((cat) => {
+                const on = form.setupCategory === cat;
+                return (
+                  <button key={cat} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, setupCategory: f.setupCategory === cat ? "" : cat }))}
+                    className={cn("h-10 min-w-[56px] rounded-full border px-4 text-[13px] font-extrabold transition-colors", on ? "border-[#4f6bff] bg-[#4f6bff]/25 text-[#3b57e8] dark:text-[#d6dcff]" : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground dark:border-[#7a8cff]/30 dark:bg-white/5 dark:text-[#c3cbf0]")}>
+                    {cat}
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            <div className="mb-3">
-              <label className={labelCls}>Mood at Entry</label>
-              <div className="flex gap-2">
-                {MOODS.map((emoji, i) => (
-                  <button key={i} type="button" onClick={() => setForm((f) => ({ ...f, mood: i + 1 }))}
-                    className={cn("flex-1 py-1.5 text-lg rounded-lg border transition-colors",
-                      form.mood === i + 1 ? "bg-muted border-foreground" : "hover:bg-muted"
-                    )} title={MOOD_LABELS[i]}>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>Mood saat entry</span>
+            <div className="grid grid-cols-5 gap-2.5" role="group" aria-label="Mood saat entry">
+              {MOODS.map((emoji, i) => {
+                const on = form.mood === i + 1;
+                return (
+                  <button key={i} type="button" aria-pressed={on} aria-label={MOOD_LABELS[i]} title={MOOD_LABELS[i]} onClick={() => setForm((f) => ({ ...f, mood: i + 1 }))}
+                    className={cn("flex h-12 items-center justify-center rounded-xl border text-xl transition-colors", on ? "border-[#4f6bff] bg-[#4f6bff]/25 ring-2 ring-[#4f6bff]/30" : "border-border bg-secondary/40 hover:bg-secondary dark:border-[#7a8cff]/30 dark:bg-white/5 dark:hover:bg-white/10")}>
                     {emoji}
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-3">
-              <label className={labelCls}>Tags (comma separated)</label>
-              <input className={inputCls} value={form.tags} onChange={set("tags")} placeholder="snr, confluence, breakout..." />
-            </div>
-
-            <div>
-              <label className={labelCls}>Notes & Analysis</label>
-              <textarea className={cn(inputCls, "min-h-[72px] resize-y")} value={form.notes} onChange={set("notes")}
-                placeholder="Setup, reasoning, what happened..." />
+                );
+              })}
             </div>
           </div>
 
-          {/* Screenshots */}
-          <div className="border-t pt-3">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Chart Screenshots</p>
-            <div className="grid grid-cols-2 gap-3">
-              <ScreenshotUpload
-                label="Before Entry"
-                value={form.screenshotBefore}
-                onChange={(url) => setForm(f => ({ ...f, screenshotBefore: url }))}
-              />
-              <ScreenshotUpload
-                label="After Exit"
-                value={form.screenshotAfter}
-                onChange={(url) => setForm(f => ({ ...f, screenshotAfter: url }))}
-              />
-            </div>
-          </div>
+          <F label="Tag (pisahkan dengan koma)"><input className={INPUT} value={form.tags} onChange={set("tags")} placeholder="snr, confluence, breakout..." /></F>
+          <F label="Catatan & analisis"><textarea className={cn(FIELD, "h-auto min-h-[96px] resize-y py-3 font-medium leading-relaxed")} value={form.notes} onChange={set("notes")} placeholder="Setup, alasan entry, apa yang terjadi..." /></F>
+        </Sec>
 
-          {error && <p className="text-xs text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>}
-
-          <div className="flex items-center justify-between pt-2 border-t">
-            <button type="button" onClick={onClose}
-              className="text-xs px-4 py-2 rounded-lg border text-muted-foreground hover:bg-muted transition-colors">
-              Cancel
-            </button>
-            <button type="submit" disabled={saving}
-              className="text-xs px-5 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors disabled:opacity-60 font-medium">
-              {saving ? "Saving..." : trade ? "Save Changes" : "Save Trade"}
-            </button>
+        <div className="flex items-center gap-3.5 rounded-2xl border border-dashed border-[#7a8cff]/40 p-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4f6bff]/15 text-[#3b57e8] dark:text-[#9db0ff]"><ImagePlus className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <b className="text-sm">Screenshot chart, checklist, dan kesalahan</b>
+            <p className="mt-0.5 text-xs text-muted-foreground dark:text-[#8a94c4]">{trade ? "Diatur di jendela Review trade supaya bisa lebih dari dua gambar." : "Tersedia setelah trade disimpan: klik barisnya di Trade Log."}</p>
           </div>
-        </form>
-      </div>
-    </div>
+          {trade && onOpenReview && <button type="button" onClick={() => onOpenReview(trade)} className="h-10 shrink-0 rounded-xl border border-[#7a8cff]/40 px-4 text-[13px] font-bold text-[#3b57e8] transition-colors hover:bg-[#4f6bff]/10 dark:text-[#9db0ff]">Buka review</button>}
+        </div>
+
+        {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-700 dark:text-[#fca5a5]">{error}</p>}
+
+        <div className="flex items-center justify-end gap-3">
+          <button type="button" onClick={onClose} className="h-11 rounded-xl border border-border px-5 text-sm font-bold transition-colors hover:bg-secondary/60 dark:border-[#7a8cff]/30 dark:bg-white/[0.04]">Batal</button>
+          <button type="submit" disabled={saving} className={cn("inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-bold disabled:opacity-60", BTN_PRIMARY)}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? "Menyimpan..." : trade ? "Simpan perubahan" : "Simpan trade"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

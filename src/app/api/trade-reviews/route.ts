@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId, rulesFor } from "@/lib/review-server";
+import { withShotUrl } from "@/lib/shot-url";
 import { DEFAULT_MISTAKES, parseJson, RuleLite, scoreChecks } from "@/lib/review-shared";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     review: review && review.userId === uid
       ? { ruleChecks: parseJson<Record<string, boolean>>(review.ruleChecks, {}), mistakes: parseJson<string[]>(review.mistakes, []), clean: review.clean, score: review.score, violated: review.violated, note: review.note ?? "", updatedAt: review.updatedAt }
       : null,
-    shots,
+    shots: shots.map(withShotUrl),
     rules,
     hasSetup: !!trade.setupId,
     mistakeOptions: [...DEFAULT_MISTAKES, ...custom.map((c) => c.name).filter((n) => !DEFAULT_MISTAKES.includes(n))],

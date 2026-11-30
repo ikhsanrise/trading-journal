@@ -1,20 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/review-server";
-import { addDaysStr, mondayOf, parseJson } from "@/lib/review-shared";
+import { addDaysStr, addMonthsStr, isMonthKey, mondayOf, monthBounds, parseJson } from "@/lib/review-shared";
+import { shotUrl } from "@/lib/shot-url";
 
 export const dynamic = "force-dynamic";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// GET ?week=yyyy-MM-dd[&accountId=...]  → ringkasan minggu (Senin–Minggu, berdasarkan tanggal keluar) + review tersimpan
+// GET ?week=yyyy-MM-dd | ?month=yyyy-MM [&accountId=...]
+// → ringkasan periode (Senin–Minggu atau satu bulan, berdasarkan tanggal keluar) + review tersimpan.
+// Review bulanan disimpan di tabel yang sama dengan kunci "yyyy-MM" pada kolom weekStart.
 export async function GET(req: NextRequest) {
   const uid = await requireUserId();
   if (typeof uid !== "string") return uid;
   const sp = new URL(req.url).searchParams;
+  const monthRaw = sp.get("month");
+  const isMonth = isMonthKey(monthRaw);
   const wkRaw = sp.get("week");
-  const week = mondayOf(wkRaw && DATE_RE.test(wkRaw) ? wkRaw : new Date().toISOString().slice(0, 10));
-  const weekEnd = addDaysStr(week, 6);
-  const prevWeek = addDaysStr(week, -7);
+  const today = new Date().toISOString().slice(0, 10);
+  let week: string, weekEnd: string, prevFrom: string, prevTo: string, prevKey: string;
+  if (isMonth) {
+    ({ from: week, to: weekEnd } = monthBounds(monthRaw));
+    prevKey = addMonthsStr(monthRaw, -1);
+    ({ from: prevFrom, to: prevTo } = monthBounds(prevKey));
+  } else {
+    week = mondayOf(wkRaw && DATE_RE.test(wkRaw) ? wkRaw : today);
+    weekEnd = addDaysStr(week, 6);
+    prevFrom = addDaysStr(week, -7); prevTo = addDaysStr(week, -1); prevKey = prevFrom;
+  }
+  const key = isMonth ? (monthRaw as string) : week;
   const accountId = sp.get("accountId");
 
   const accounts = await prisma.tradingAccount.findMany({ where: { userId: uid }, select: { id: true, currency: true } });
@@ -25,9 +39,9 @@ export async function GET(req: NextRequest) {
 
   const [trades, prevTrades, saved, prevSaved, notes] = await Promise.all([
     prisma.trade.findMany({ where: { accountId: scope, ...closed, exitDate: range(week, weekEnd) }, include: { setup: { select: { name: true } } }, orderBy: { exitDate: "asc" } }),
-    prisma.trade.findMany({ where: { accountId: scope, ...closed, exitDate: range(prevWeek, addDaysStr(week, -1)) }, select: { pnl: true } }),
-    prisma.weeklyReview.findUnique({ where: { userId_weekStart: { userId: uid, weekStart: week } } }),
-    prisma.weeklyReview.findUnique({ where: { userId_weekStart: { userId: uid, weekStart: prevWeek } } }),
+    prisma.trade.findMany({ where: { accountId: scope, ...closed, exitDate: range(prevFrom, prevTo) }, select: { pnl: true } }),
+    prisma.weeklyReview.findUnique({ where: { userId_weekStart: { userId: uid, weekStart: key } } }),
+    prisma.weeklyReview.findUnique({ where: { userId_weekStart: { userId: uid, weekStart: prevKey } } }),
     prisma.dayNote.findMany({ where: { userId: uid, date: { gte: week, lte: weekEnd } }, orderBy: { date: "asc" } }),
   ]);
   const tradeIds = trades.map((t) => t.id);
@@ -39,7 +53,7 @@ export async function GET(req: NextRequest) {
     : [[], []];
   const revBy = new Map(reviews.map((r) => [r.tradeId, r]));
   const shotBy = new Map<string, string>();
-  for (const s of shots) if (!shotBy.has(s.tradeId)) shotBy.set(s.tradeId, s.url);
+  for (const s of shots) if (!shotBy.has(s.tradeId)) shotBy.set(s.tradeId, shotUrl(s));
 
   const r1 = (v: number) => Math.round(v * 100) / 100;
   const pnlOf = (t: { pnl: number | null }) => t.pnl ?? 0;
@@ -47,11 +61,23 @@ export async function GET(req: NextRequest) {
   const prevNet = prevTrades.reduce((s, t) => s + pnlOf(t), 0);
   const wins = trades.filter((t) => pnlOf(t) > 0).length;
 
-  const days = Array.from({ length: 7 }, (_, i) => {
+  const nDays = Math.round((Date.parse(weekEnd) - Date.parse(week)) / 86400000) + 1;
+  const byDay = new Map<string, typeof trades>();
+  for (const t of trades) { const dk = (t.exitDate ?? t.entryDate).toISOString().slice(0, 10); byDay.set(dk, [...(byDay.get(dk) ?? []), t]); }
+  const noteDates = new Set(notes.map((n) => n.date));
+  const days = Array.from({ length: nDays }, (_, i) => {
     const date = addDaysStr(week, i);
-    const list = trades.filter((t) => (t.exitDate ?? t.entryDate).toISOString().slice(0, 10) === date);
-    return { date, pnl: r1(list.reduce((s, t) => s + pnlOf(t), 0)), count: list.length, hasNote: notes.some((n) => n.date === date) };
+    const list = byDay.get(date) ?? [];
+    return { date, pnl: r1(list.reduce((s, t) => s + pnlOf(t), 0)), count: list.length, hasNote: noteDates.has(date) };
   });
+  // rincian per minggu (dipakai tampilan bulanan)
+  const weekMap = new Map<string, { start: string; pnl: number; count: number }>();
+  for (const d of days) {
+    const ws = mondayOf(d.date);
+    const w = weekMap.get(ws) ?? { start: ws, pnl: 0, count: 0 };
+    w.pnl = r1(w.pnl + d.pnl); w.count += d.count; weekMap.set(ws, w);
+  }
+  const weeks = Array.from(weekMap.values());
 
   const sessions = new Map<string, number>();
   for (const t of trades) sessions.set(t.session ?? "lainnya", (sessions.get(t.session ?? "lainnya") ?? 0) + pnlOf(t));
@@ -82,7 +108,7 @@ export async function GET(req: NextRequest) {
   const sorted = [...trades].sort((a, b) => pnlOf(b) - pnlOf(a));
 
   return NextResponse.json({
-    week, weekEnd, currency: accounts[0]?.currency ?? "USD",
+    kind: isMonth ? "month" : "week", key, week, weekEnd, weeks, currency: accounts[0]?.currency ?? "USD",
     kpi: { net: r1(net), prevNet: r1(prevNet), trades: trades.length, wins, losses: trades.filter((t) => pnlOf(t) < 0).length, tradeDays: days.filter((d) => d.count > 0).length, avgScore: scoreN ? Math.round(scoreSum / scoreN) : null, errorLoss: r1(errorLoss), errorTrades: errorN, reviewed: reviews.length },
     days,
     best: pnlOf(sorted[0] ?? { pnl: 0 }) > 0 ? card(sorted[0]) : null,
@@ -101,8 +127,9 @@ export async function PUT(req: NextRequest) {
   const uid = await requireUserId();
   if (typeof uid !== "string") return uid;
   const b = await req.json();
-  if (typeof b.week !== "string" || !DATE_RE.test(b.week)) return NextResponse.json({ error: "Minggu tidak valid" }, { status: 400 });
-  const week = mondayOf(b.week);
+  const okKey = isMonthKey(b.week) || (typeof b.week === "string" && DATE_RE.test(b.week));
+  if (!okKey) return NextResponse.json({ error: "Periode tidak valid" }, { status: 400 });
+  const week = isMonthKey(b.week) ? b.week : mondayOf(b.week);
   const lesson = typeof b.lesson === "string" ? b.lesson.trim().slice(0, 6000) : undefined; // undefined = biarkan yang lama
   const goals = (Array.isArray(b.goals) ? b.goals : []).map((g: any) => ({ text: String(g.text ?? "").trim().slice(0, 140), done: !!g.done })).filter((g: any) => g.text).slice(0, 5);
   await prisma.weeklyReview.upsert({

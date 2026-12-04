@@ -7,6 +7,7 @@ import { PANEL, PAGE, H1, SUB, H2, CAP, LABEL, WIN, LOSS, TABS, TAB, TAB_ON } fr
 import { HoverTip } from "@/components/ui/HoverTip";
 import AccountSwitcher from "@/components/layout/AccountSwitcher";
 import TradeReviewModal from "@/components/review/TradeReviewModal";
+import LessonHistory from "@/components/review/LessonHistory";
 import { addDaysStr, addMonthsStr, mondayOf, monthOf } from "@/lib/review-shared";
 
 type Goal = { text: string; done: boolean };
@@ -30,6 +31,7 @@ export default function ReviewPage() {
   const [status, setStatus] = useState("");
   const [prevGoals, setPrevGoals] = useState<Goal[]>([]);
   const [zoom, setZoom] = useState<string | null>(null);
+  const [hv, setHv] = useState(0);
   const [reviewTrade, setReviewTrade] = useState<any>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cur = mondayOf(todayStr());
@@ -56,6 +58,7 @@ export default function ReviewPage() {
     try {
       const r = await fetch("/api/weekly-reviews", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ week: forWeek, ...next }) });
       setStatus(r.ok ? "Tersimpan" : "Gagal menyimpan");
+      if (r.ok && forWeek !== key) setHv((n) => n + 1);
     } catch { setStatus("Gagal menyimpan"); }
   }
   const onLesson = (v: string) => { setLesson(v); setStatus("Belum disimpan"); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => persist({ lesson: v, goals }), 900); };
@@ -257,6 +260,8 @@ export default function ReviewPage() {
               )}
             </div>
           </div>
+
+          <LessonHistory accountId={accountId} mode={mode} currentKey={key} reloadKey={hv} onOpen={(k) => { if (isM) setMonth(k); else setWeek(k); window.scrollTo?.({ top: 0 }); document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" }); }} />
         </>
       )}
       {zoom && (

@@ -5,7 +5,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { CAP, H2, LOSS, PANEL, WIN } from "@/lib/theme";
 import { FIELD } from "@/components/ea/Modal";
 
-type Item = { key: string; from: string; to: string; lesson: string; goals: { text: string; done: boolean }[]; pnl: number | null; count: number | null };
+type Item = { key: string; from: string; to: string; lesson: string; goals: { text: string; done: boolean }[]; notes: { date: string; note: string }[]; pnl: number | null; count: number | null };
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...o });
 const STEP = 6;
 
@@ -32,7 +32,7 @@ export default function LessonHistory({ accountId, mode, currentKey, reloadKey, 
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!items) return [];
-    return t ? items.filter((i) => i.lesson.toLowerCase().includes(t) || i.goals.some((g) => g.text.toLowerCase().includes(t))) : items;
+    return t ? items.filter((i) => i.lesson.toLowerCase().includes(t) || i.goals.some((g) => g.text.toLowerCase().includes(t)) || i.notes.some((n) => n.note.toLowerCase().includes(t))) : items;
   }, [items, q]);
 
   const label = (i: Item) => (mode === "month" ? fmt(i.from, { month: "long", year: "numeric" }) : `${fmt(i.from, { day: "numeric", month: "short" })} – ${fmt(i.to, { day: "numeric", month: "short", year: "numeric" })}`);
@@ -40,7 +40,7 @@ export default function LessonHistory({ accountId, mode, currentKey, reloadKey, 
   return (
     <div className={cn(PANEL, "flex flex-col gap-4 p-[22px]")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className={H2}>Jurnal pelajaran</h2><p className={cn(CAP, "mt-1")}>Pelajaran dan fokus dari {W}-{W} sebelumnya. Baca ulang sebelum mulai trading.</p></div>
+        <div><h2 className={H2}>Jurnal pelajaran</h2><p className={cn(CAP, "mt-1")}>Pelajaran, fokus, dan catatan harian dari {W}-{W} sebelumnya. Baca ulang sebelum mulai trading.</p></div>
         {items && items.length > 3 && (
           <div className="relative w-full sm:w-[240px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-[#8a94c4]" />
@@ -50,7 +50,7 @@ export default function LessonHistory({ accountId, mode, currentKey, reloadKey, 
       </div>
 
       {items === null ? <div className="h-24 animate-pulse rounded-xl bg-secondary/50" /> : items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[#7a8cff]/30 px-4 py-6 text-center text-sm text-muted-foreground dark:text-[#8a94c4]">Belum ada pelajaran dari {W} sebelumnya. Tulis pelajaran di atas, dan ia akan muncul di sini {W} depan.</p>
+        <p className="rounded-xl border border-dashed border-[#7a8cff]/30 px-4 py-6 text-center text-sm text-muted-foreground dark:text-[#8a94c4]">Belum ada catatan dari {W} sebelumnya. Pelajaran, fokus, dan catatan harian yang kamu tulis akan muncul di sini.</p>
       ) : list.length === 0 ? (
         <p className="py-4 text-center text-sm text-muted-foreground dark:text-[#8a94c4]">Tidak ada yang cocok dengan "{q}".</p>
       ) : (
@@ -74,6 +74,15 @@ export default function LessonHistory({ accountId, mode, currentKey, reloadKey, 
                       <p className={cn("whitespace-pre-wrap text-[13.5px] leading-relaxed text-foreground/90 dark:text-[#d6dcff]", long && !ex && "line-clamp-3")}>{i.lesson}</p>
                       {long && <button type="button" onClick={() => setOpen({ ...open, [i.key]: !ex })} className="w-fit text-xs font-bold text-muted-foreground hover:text-foreground dark:text-[#8a94c4]">{ex ? "Ringkas" : "Selengkapnya"}</button>}
                     </>
+                  )}
+                  {i.notes.length > 0 && (
+                    <div className="flex flex-col gap-1.5 rounded-lg bg-black/15 px-3.5 py-3 dark:bg-white/[0.04]">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground dark:text-[#8a94c4]">Catatan harian</span>
+                      {(ex ? i.notes : i.notes.slice(0, 3)).map((n) => (
+                        <p key={n.date} className="flex gap-3 text-[13px] leading-relaxed text-foreground/90 dark:text-[#d6dcff]"><span className="shrink-0 font-mono text-[12px] font-bold text-[#3b57e8] dark:text-[#9db0ff]">{fmt(n.date, { weekday: "short", day: "numeric", month: "short" })}</span><span className="whitespace-pre-wrap">{n.note}</span></p>
+                      ))}
+                      {!ex && i.notes.length > 3 && <button type="button" onClick={() => setOpen({ ...open, [i.key]: true })} className="w-fit text-xs font-bold text-muted-foreground hover:text-foreground dark:text-[#8a94c4]">+{i.notes.length - 3} catatan lagi</button>}
+                    </div>
                   )}
                   {i.goals.length > 0 && (
                     <ul className="flex flex-wrap gap-2" aria-label="Fokus">
